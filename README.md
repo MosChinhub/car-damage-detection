@@ -207,7 +207,7 @@ Covering the damage changes the decision for most photos, and covering a random 
 > [!IMPORTANT]
 > **Adding undamaged parts to the training data made the model more cautious about flagging on patches, but not clearly better at telling damaged from clean.** With both models set to miss about 5% of damaged validation photos, `with_good` flagged fewer clean validation patches (5 of 81 instead of 20). But it also missed more damaged ones (55 of 209 instead of 22), and the test patches showed the same pattern.
 >
-> I suspect this has to do with close-up images, but the extra pictures also came from another dataset, and I trained each model only once. More experiments are needed to find the cause.
+> I suspect this has to do with close-up images, but the extra pictures also came from another dataset, and I compared only one training run of each model. More experiments are needed to find the cause.
 
 The final model finds most damaged photos. Covering the damage usually lowers its score, so it seems to use the damage in many photos, but not only the damage.
 
@@ -233,7 +233,8 @@ The final model finds most damaged photos. Covering the damage usually lowers it
 - **Small test sets.** Only 27 clean test patches were left. With 2 flagged, the true rate could be anywhere from about 2% to 23%.
 - **Misses more damaged patches.** `with_good` missed 20 of 85 damaged test patches. I suspect close-ups are harder for it, but I have not tested this.
 - **Patches are not real close-ups.** They are cut out of larger photos and enlarged, so a real close-up from a camera could give a different result.
-- **Test set used more than once.** I scored it once in a draft run before checking the patches, and again after fixing the padding problem described above. Misses went from 4 to 5 photos, and I kept the same model.
+- **One training run of each model compared.** I retrained `with_good` once, after removing one training crop, and used only the new version. Training again could give somewhat different results, and I did not measure how much.
+- **Test set used more than once.** I scored it in a draft run before checking the patches, again after checking them and retraining `with_good`, and again after fixing the padding problem described above. That fix changed the misses from 4 to 5 photos, and I kept the same model.
 - **Checked by one person.** I decided which patches looked clean, and removed most of them. The ones left may be easier than average.
 - **Dents and scratches only.** The model was not trained on other damage, so a car with only a broken window could pass.
 
