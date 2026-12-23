@@ -12,7 +12,7 @@ Most damage datasets only show damaged cars. **My question: if the model also se
 
 **What I found.** On the test images, `with_good` flagged far fewer undamaged panels (1 of 50 instead of 27 with `plain`). Both models missed about the same number of the 270 damaged photos (5 for `with_good`, 6 for `plain`). But those panels come from the same dataset as its extra training pictures, so this may look better than it really is.
 
-**What I noticed after that.** For a fairer check, I also tested patches, which are small squares cut from the damaged-car photos, so the model can't use the dataset to guess. On the validation patches, `with_good` flagged fewer clean ones (5 of 81 instead of 20) but missed more damaged ones (55 of 209 instead of 22). **So on patches it became more cautious about flagging, not clearly better at telling damaged from clean.** I suspect close-up images are harder for it than whole photos, but I have not tested this. More experiments are needed.
+**What I noticed after that.** For a fairer check, I also tested patches, which are small squares cut from the damaged-car photos, so the model can't use the dataset to guess. On the validation patches, `with_good` flagged fewer clean ones (5 of 81 instead of 20) but missed more damaged ones (55 of 209 instead of 22). When I set both models to miss the same number of damaged patches, the advantage in false alarms disappeared. **So on patches it became more cautious about flagging, not clearly better at telling damaged from clean.** I suspect close-up images are harder for it than whole photos, but I have not tested this.
 
 **Contents:** [Purpose](#purpose) · [Big picture](#big-picture) · [Data](#data) · [Model](#model) · [Training](#training) · [How I tested it](#how-i-tested-it) · [Results](#results) · [Conclusion](#conclusion) · [Limitations](#limitations) · [How to run](#how-to-run)
 
@@ -172,6 +172,8 @@ The chart shows the validation patches at every possible threshold:
 ![Patch trade-off of both models](figures/patch_tradeoff.png)
 
 When fewer than about 12% of damaged patches may be missed, `plain` is clearly better. After that, the two lines are close. So on patches, `with_good` is mostly more cautious about flagging, not better at telling damaged from clean.
+
+Across all thresholds, `with_good` was not better at separating damaged from clean patches: its AUC was 0.891 on validation, and `plain` scored 0.917. The gap is small enough to be luck (95% range -0.059 to +0.005). AUC is the chance that a random damaged patch scores higher than a random clean one (1 is perfect, 0.5 is guessing).
 
 **My hypothesis:** the only close-up crops `with_good` trained on were panels with no damage (image 4 above), so it may have learned that close-ups are usually fine. I have not tested this. It needs more experiments.
 
