@@ -1,0 +1,29 @@
+# Datasets and results (too large, and CarDD's licence forbids sharing its images)
+data/
+zip/
+*.zip
+
+# Anything that shows CarDD images
+*PRIVATE*
+label_check.png
+*_batch*.jpg
+
+# Model weights
+*.pt
+*.pth
+*.onnx
+
+# Secrets
+.env
+.env.*
+
+# Python / editor / OS
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.venv/
+venv/
+.vscode/
+.claude/
+.DS_Store
+Thumbs.db
