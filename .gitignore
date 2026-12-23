@@ -1,9 +1,8 @@
-# Datasets and results (too large, and CarDD's licence forbids sharing its images)
+# Datasets and results
 data/
 zip/
 *.zip
 
-# Anything that shows CarDD images
 *PRIVATE*
 label_check.png
 examples.png
