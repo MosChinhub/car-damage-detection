@@ -6,6 +6,7 @@ zip/
 # Anything that shows CarDD images
 *PRIVATE*
 label_check.png
+examples.png
 *_batch*.jpg
 
 # Model weights
