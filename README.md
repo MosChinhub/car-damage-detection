@@ -10,9 +10,9 @@ Most damage datasets only show damaged cars. **My question: if the model also se
 
 **What I did.** I trained the same small AI model (YOLO26n) twice. `plain` saw only damaged cars. `with_good` saw the same damaged cars plus 241 pictures of undamaged car parts. To compare them fairly, I set each model to miss about 5% of the damaged validation photos, then counted the false alarms.
 
-**What I found.** `with_good` gave far fewer false alarms: on validation it flagged 5 of 81 clean patches instead of 20 with `plain`. On the 270 test photos of damaged cars, `with_good` wrongly passed 5 and `plain` wrongly passed 6, so they missed about the same number of damaged photos.
+**What I found.** On the test images, `with_good` flagged far fewer undamaged panels (1 of 50 instead of 27 with `plain`). Both models missed about the same number of the 270 damaged photos (5 for `with_good`, 6 for `plain`). But those panels come from the same dataset as its extra training pictures, so this may look better than it really is.
 
-**What I noticed after that.** When I looked at the misses, `with_good` had missed more damaged patches, which are small squares cut from the photos (20 of 85 instead of 8 from `plain`). I suspect close-up images are harder for it than whole photos, but this is only a hypothesis. More experiments are needed.
+**What I noticed after that.** For a fairer check, I also tested patches, which are small squares cut from the damaged-car photos, so the model can't use the dataset to guess. On the validation patches, `with_good` flagged fewer clean ones (5 of 81 instead of 20) but missed more damaged ones (55 of 209 instead of 22). **So on patches it became more cautious about flagging, not clearly better at telling damaged from clean.** I suspect close-up images are harder for it than whole photos, but I have not tested this. More experiments are needed.
 
 **Contents:** [Purpose](#purpose) · [Big picture](#big-picture) · [Data](#data) · [Model](#model) · [Training](#training) · [How I tested it](#how-i-tested-it) · [Results](#results) · [Conclusion](#conclusion) · [Limitations](#limitations) · [How to run](#how-to-run)
 
@@ -203,7 +203,7 @@ Covering the damage changes the decision for most photos, and covering a random 
 ## Conclusion
 
 > [!IMPORTANT]
-> **Adding undamaged parts to the training data gave fewer false alarms, but it did not make the model better at everything.** With both models set to miss about 5% of damaged validation photos, `with_good` flagged 5 of 81 clean patches instead of 20. But it also missed more damaged patches (20 of 85 on test instead of 8).
+> **Adding undamaged parts to the training data made the model more cautious about flagging on patches, but not clearly better at telling damaged from clean.** With both models set to miss about 5% of damaged validation photos, `with_good` flagged fewer clean validation patches (5 of 81 instead of 20). But it also missed more damaged ones (55 of 209 instead of 22), and the test patches showed the same pattern.
 >
 > I suspect this has to do with close-up images, but the extra pictures also came from another dataset, and I trained each model only once. More experiments are needed to find the cause.
 
