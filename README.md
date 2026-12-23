@@ -1,15 +1,113 @@
 # Car dent and scratch detection
 
-A YOLO26n model that finds dents and scratches in car photos, then decides whether each photo can **pass** or needs a person to **review** it.
+Can a small AI model look at a car photo and decide whether a person needs to check it?
 
-The score of a photo is its most confident box. If the score is at or above the threshold, the photo goes to review.
+This project trains a YOLO26n model to find dents and scratches. Each photo then gets one of two decisions: **pass**, or **review** by a person.
 
-## Does training on undamaged panels help?
+**Contents:** [Purpose](#purpose) · [Big picture](#big-picture) · [Data](#data) · [Model](#model) · [Training](#training) · [How I tested it](#how-i-tested-it) · [Results](#results) · [Conclusion](#conclusion) · [How to run](#how-to-run)
 
-I trained two models and set each threshold so that about 5% of the damaged validation photos are missed:
+## Purpose
 
-- `plain`: damaged cars only
-- `with_good`: damaged cars + 241 car panels with no damage
+In visual inspection there are two kinds of mistakes:
+
+- **A miss:** a damaged car passes.
+- **A false alarm:** an undamaged car is sent to a person, which wastes their time.
+
+Damage datasets mostly contain damaged cars, so a model trained on one never learns what an undamaged car looks like. I wanted to answer two questions:
+
+1. Does adding photos of undamaged panels to the training data reduce false alarms?
+2. Is the model really looking at the damage, or at something else in the photo?
+
+## Big picture
+
+```mermaid
+flowchart TD
+    A[CarDD<br/>damaged cars] --> P[Model 1: plain]
+    A --> G[Model 2: with_good]
+    B[Carparts-seg<br/>no-damage panels] --> G
+    P --> T[Set a threshold for each model<br/>about 5% of damaged validation photos missed]
+    G --> T
+    T --> C[Keep the model with<br/>fewer false alarms]
+    C --> E[Final test]
+    C --> H[Hide-the-damage test]
+```
+
+**How a photo gets its decision:** the model draws boxes around possible damage, each with a confidence from 0 to 1. The highest one is the photo's score. If the score reaches the threshold (0.312 for the final model), the photo goes to review. Otherwise it passes.
+
+## Data
+
+| Dataset | What it has | What I use it for |
+| --- | --- | --- |
+| [CarDD](https://cardd-ustc.github.io/) | 4,000 photos of damaged cars with labelled boxes | Dents and scratches |
+| [Carparts-seg](https://docs.ultralytics.com/datasets/segment/carparts-seg) | Car photos with each part outlined | Panels with no damage |
+
+**Damaged photos.** I kept the CarDD photos with a dent or scratch, and left out 1,026 that only had other damage such as cracks or broken glass. I also removed 2 near-duplicate photos that appeared in more than one split.
+
+**No-damage panels.** CarDD has no undamaged cars, so I cropped doors, hoods, bumpers and other panels from Carparts-seg. I checked the crops by hand and deleted any that showed damage.
+
+![How a no-damage panel is cropped](figures/panel_crop.png)
+
+| | Train | Validation | Test |
+| --- | --- | --- | --- |
+| Damaged photos | 2,099 | 603 | 270 |
+| No-damage panels | 241 | 78 | 50 |
+
+## Model
+
+I used **YOLO26n**, the smallest YOLO26 model (about 2.4 million parameters). It finds all the boxes in one pass, and it is small enough to train on a free Colab GPU.
+
+```mermaid
+flowchart LR
+    I[Photo<br/>resized to 640 px] --> B[Backbone<br/>finds edges, textures and shapes]
+    B --> N[Neck<br/>mixes fine detail with the wider view]
+    N --> S[Small objects]
+    N --> M[Medium objects]
+    N --> L[Large objects]
+    S --> O[Boxes: dent or scratch<br/>+ confidence]
+    M --> O
+    L --> O
+```
+
+Looking at three sizes matters here, because damage can be a thin scratch or a dent across a whole door.
+
+## Training
+
+I trained two models with the same settings. The only difference is the data:
+
+| Model | Training data |
+| --- | --- |
+| `plain` | 2,099 damaged photos |
+| `with_good` | The same 2,099 photos + 241 no-damage panels |
+
+The no-damage panels have no boxes. They teach the model that sometimes the right answer is "nothing here".
+
+Both start from weights already trained on everyday objects, so they don't learn from zero. Settings: 50 epochs, 640 px images, batch size 16, and YOLO's default augmentation (flips, colour and scale changes, and mixing photos together).
+
+![Training curves of with_good](figures/training_curves.png)
+
+*Training curves of `with_good`. The loss goes down while precision, recall and mAP go up, then level off near the end.*
+
+## How I tested it
+
+**1. Whole photos.** How many damaged photos are missed, and how many no-damage panels are flagged?
+
+This test has a weakness: the damaged photos and the no-damage panels come from different datasets. The model could learn to tell the *datasets* apart instead of the damage.
+
+**2. Patches.** To make it fairer, I cut two squares of the same size from the same photo, one on the damage and one away from it. Camera, light and car are now the same, so only the damage is different. I checked the clean patches by hand.
+
+![How the patches are cut](figures/patches.png)
+
+**3. Hide the damage.** I covered the damage with grey and scored the photo again. If the model really uses the damage, the score should drop. To check that the grey box itself isn't the cause, I also covered random areas of the same size.
+
+![Hiding the damage](figures/hide_damage.png)
+
+*The cars in these two pictures are drawings, because the CarDD licence does not allow sharing its photos. The numbers are from the real test photos.*
+
+## Results
+
+### Do no-damage panels help? Yes
+
+Both models use a threshold that misses about 5% of the damaged validation photos, so the false alarms can be compared fairly:
 
 | Validation | `plain` | `with_good` |
 | --- | --- | --- |
@@ -17,25 +115,27 @@ I trained two models and set each threshold so that about 5% of the damaged vali
 | No-damage panels flagged | 35 of 78 | **0 of 78** |
 | Clean patches flagged | 20 of 81 | **5 of 81** |
 
-Both miss the same number of damaged photos, but `with_good` gives far fewer false alarms. The clean patches are the fairer comparison: they are cut from the same photos as the damage, while the no-damage panels come from the same dataset `with_good` was trained on.
+`with_good` gives far fewer false alarms, so I kept it. The clean patches are the stronger evidence, because `with_good` was trained on panels from the same dataset as the no-damage panels.
 
-## Test results (`with_good`)
+### Final test of `with_good`
 
 ![Test errors](figures/rates.png)
 
-| | |
-| --- | --- |
-| Damaged photos missed | 5 of 270 |
-| No-damage panels flagged | 1 of 50 |
-| Damaged patches missed | 20 of 85 |
-| Clean patches flagged | 2 of 27 |
-| mAP50 / mAP50-95 | 0.609 / 0.342 |
+It misses few whole photos (5 of 270), but more close-up patches (20 of 85). For drawing the boxes in the right place, it scores 0.609 mAP50 and 0.342 mAP50-95 (1 is perfect).
 
-Changing the threshold trades missed damage for false alarms:
+A different threshold would trade misses for false alarms. Moving left on this chart means fewer misses but more photos to review:
 
 ![Trade-off](figures/tradeoff.png)
 
-**Is it really looking at the damage?** I covered the damage with grey and scored 148 test photos again. Photos sent to review dropped from 144 to 57. Covering random areas of the same size instead left it at 143.
+### Is it looking at the damage? Mostly
+
+| 148 test photos | Sent to review | Mean score |
+| --- | --- | --- |
+| Original | 144 | 0.731 |
+| Damage covered | **57** | **0.247** |
+| Random area covered | 143 | 0.725 |
+
+Covering the damage changes the decision for most photos, and covering a random area changes almost nothing. But 57 photos were still flagged, so the model also reacts to something else.
 
 ## Conclusion
 
@@ -66,7 +166,7 @@ Adding no-damage panels to the training data cut false alarms on clean patches f
 3. Upload `CarDD_COCO.zip` to `MyDrive/cardamage/` in Google Drive.
 4. Open `main.ipynb` in Colab, choose a T4 GPU and run all cells.
 
-## Data
+## Credits
 
 - **CarDD**: X. Wang, W. Li and Z. Wu, "CarDD: A New Dataset for Vision-Based Car Damage Detection", *IEEE Transactions on Intelligent Transportation Systems*, vol. 24, no. 7, pp. 7202-7214, 2023, doi: [10.1109/TITS.2023.3258480](https://doi.org/10.1109/TITS.2023.3258480). Its licence does not allow sharing the images, so none are included here.
-- **[Carparts-seg](https://docs.ultralytics.com/datasets/segment/carparts-seg)** by Gianmarco Russo, CC BY 4.0. Used for the no-damage panels.
+- **[Carparts-seg](https://docs.ultralytics.com/datasets/segment/carparts-seg)** by Gianmarco Russo, CC BY 4.0. Used for the no-damage panels; the pickup photo above is from this dataset, with outlines added and cropped.
