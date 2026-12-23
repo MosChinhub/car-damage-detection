@@ -101,7 +101,7 @@ This test has a weakness: the damaged photos and the no-damage panels come from 
 
 ![Hiding the damage](figures/hide_damage.png)
 
-*The cars in these two pictures are drawings, because the CarDD licence does not allow sharing its photos. The numbers are from the real test photos.*
+*On this photo, covering the scratch drops the score from 0.90 to 0.14. Covering a random area barely changes it (0.89).*
 
 ## Results
 
@@ -126,6 +126,17 @@ It misses few whole photos (5 of 270), but more close-up patches (20 of 85). For
 A different threshold would trade misses for false alarms. Moving left on this chart means fewer misses but more photos to review:
 
 ![Trade-off](figures/tradeoff.png)
+
+### Examples
+
+Left is the CarDD label, right is what `with_good` predicts:
+
+![Label vs prediction on four test photos](figures/cardd_examples.png)
+
+1. **Scratched bumper:** found, and the box almost matches the label.
+2. **Dented door:** finds the main dent, but adds two extra boxes and has no close match for the two small dents.
+3. **Dent and scratch:** finds both, but the dent box is too wide.
+4. **Dented door, missed:** the score is only 0.06, so this damaged car passes.
 
 ### Is it looking at the damage? Mostly
 
@@ -168,5 +179,9 @@ Adding no-damage panels to the training data cut false alarms on clean patches f
 
 ## Credits
 
-- **CarDD**: X. Wang, W. Li and Z. Wu, "CarDD: A New Dataset for Vision-Based Car Damage Detection", *IEEE Transactions on Intelligent Transportation Systems*, vol. 24, no. 7, pp. 7202-7214, 2023, doi: [10.1109/TITS.2023.3258480](https://doi.org/10.1109/TITS.2023.3258480). Its licence does not allow sharing the images, so none are included here.
+- **CarDD**: X. Wang, W. Li and Z. Wu, "CarDD: A New Dataset for Vision-Based Car Damage Detection", *IEEE Transactions on Intelligent Transportation Systems*, vol. 24, no. 7, pp. 7202-7214, 2023, doi: [10.1109/TITS.2023.3258480](https://doi.org/10.1109/TITS.2023.3258480). The CarDD photos shown here belong to the PIC Lab and are used with the authors' permission. Please don't reuse them. Request the dataset from the authors instead.
 - **[Carparts-seg](https://docs.ultralytics.com/datasets/segment/carparts-seg)** by Gianmarco Russo, CC BY 4.0. Used for the no-damage panels; the pickup photo above is from this dataset, with outlines added and cropped.
+
+## License
+
+The code is under [AGPL-3.0](LICENSE). The photos are not covered by it: see [Credits](#credits).
