@@ -4,13 +4,15 @@ Can a small AI model look at a car photo and decide whether a person needs to ch
 
 ## Abstract
 
-A car inspection system can make two mistakes: miss damage, or send an undamaged car to be checked. I trained two versions of a small AI model (YOLO26n) to find dents and scratches: one on damaged photos only, and one with 241 extra images of undamaged car panels.
+A model that checks cars can make two mistakes: it can **miss damage**, or it can **flag a car that is fine** (a false alarm).
 
-**On whole photos, the second version did better:** it flagged 9 of 128 whole cars instead of 75 (most of them look undamaged), and missed about the same number of damaged photos (5 of 270 instead of 6). **On close-ups cut from the photos, it did worse:** it missed 20 of 85 damaged ones instead of 8.
+Most damage datasets only show damaged cars. **My question: if the model also sees undamaged car parts during training, does it do better?**
 
-I also covered the damage with grey to see if the model really uses it. Photos sent to review fell from 144 to 57 of 148, so it seems to use the damage in many photos, but not only the damage.
+**What I did.** I trained the same small AI model (YOLO26n) twice. `plain` saw only damaged cars. `with_good` saw the same damaged cars plus 241 pictures of undamaged car parts. To compare them fairly, I set each model to miss about 5% of the damaged validation photos, then counted the false alarms.
 
-The extra images were all cropped panels from a different dataset, the same one as the 128 cars, so I can't say for sure what caused the differences.
+**What I found.** `with_good` gave far fewer false alarms: on validation it flagged 5 of 81 clean patches instead of 20 with `plain`. On the 270 test photos of damaged cars, `with_good` wrongly passed 5 and `plain` wrongly passed 6, so they missed about the same number of damaged photos.
+
+**What I noticed after that.** When I looked at the misses, `with_good` had missed more damaged patches, which are small squares cut from the photos (20 of 85 instead of 8 from `plain`). I suspect close-up images are harder for it than whole photos, but this is only a hypothesis. More experiments are needed.
 
 **Contents:** [Purpose](#purpose) · [Big picture](#big-picture) · [Data](#data) · [Model](#model) · [Training](#training) · [How I tested it](#how-i-tested-it) · [Results](#results) · [Conclusion](#conclusion) · [Limitations](#limitations) · [How to run](#how-to-run)
 
@@ -126,31 +128,35 @@ This test has a weakness: the damaged photos and the no-damage panels come from 
 
 ## Results
 
-### Which model did better? `with_good` on whole photos, `plain` on close-ups
+### Does `with_good` do better? Fewer false alarms, about the same misses
 
-Each model has its own threshold, set to miss about 5% of the damaged validation photos (30 of 603).
+Each model has its own threshold, set to miss about 5% of the damaged validation photos (30 of 603). With the misses equal, I can compare the false alarms:
 
-**Whole photos and panels**
-
-| | `plain` | `with_good` |
+| Validation | `plain` | `with_good` |
 | --- | --- | --- |
-| Damaged photos missed (test) | 6 of 270 | 5 of 270 |
-| Whole cars flagged | 75 of 128 | **9 of 128** |
-| No-damage panels flagged (validation) | 35 of 78 | **0 of 78** |
-| No-damage panels flagged (test) | 27 of 50 | **1 of 50** |
+| Damaged photos missed | 30 of 603 | 30 of 603 |
+| No-damage panels flagged | 35 of 78 | **0 of 78** |
+| Clean patches flagged | 20 of 81 | **5 of 81** |
 
-Both miss about the same number of damaged photos, but `plain` sends more than half of the whole cars to review, even though most look undamaged. Here `with_good` did better.
+`with_good` had fewer false alarms, so I chose it as the final model. Then I ran both models on the test images with the same thresholds:
 
-**Close-ups (patches)**
-
-| | `plain` | `with_good` |
+| Test | `plain` | `with_good` |
 | --- | --- | --- |
-| Damaged patches missed (validation) | **22 of 209** | 55 of 209 |
-| Damaged patches missed (test) | **8 of 85** | 20 of 85 |
-| Clean patches flagged (validation) | 20 of 81 | **5 of 81** |
-| Clean patches flagged (test) | 5 of 27 | 2 of 27 |
+| Damaged photos missed | 6 of 270 | 5 of 270 |
+| No-damage panels flagged | 27 of 50 | **1 of 50** |
+| Clean patches flagged | 5 of 27 | 2 of 27 |
+| Whole cars flagged (extra check, most look undamaged) | 75 of 128 | **9 of 128** |
 
-The same test patches as percentages:
+### A closer look at the misses
+
+After choosing the model, I also compared the damaged patches, and here `with_good` did worse:
+
+| Damaged patches missed | `plain` | `with_good` |
+| --- | --- | --- |
+| Validation | **22 of 209** | 55 of 209 |
+| Test | **8 of 85** | 20 of 85 |
+
+The test patches, damaged and clean together, as percentages:
 
 | | What it asks | `plain` | `with_good` |
 | --- | --- | --- | --- |
@@ -161,15 +167,13 @@ The same test patches as percentages:
 
 Accuracy needs care: 76% of these patches are damaged, so flagging everything would already score 76%.
 
-`with_good` misses more than twice as many damaged patches. One possible reason is that the only close-up crops it trained on were panels with no damage (image 4 above), so it may have learned that close-ups are usually fine.
-
 The chart shows the validation patches at every possible threshold:
 
 ![Patch trade-off of both models](figures/patch_tradeoff.png)
 
 When fewer than about 12% of damaged patches may be missed, `plain` is clearly better. After that, the two lines are close. So on patches, `with_good` is mostly more cautious about flagging, not better at telling damaged from clean.
 
-I chose `with_good` because it had fewer false alarms on validation. I only compared the damaged patches and the whole cars afterwards.
+**My hypothesis:** the only close-up crops `with_good` trained on were panels with no damage (image 4 above), so it may have learned that close-ups are usually fine. I have not tested this. It needs more experiments.
 
 ### How well are the boxes placed?
 
@@ -199,12 +203,9 @@ Covering the damage changes the decision for most photos, and covering a random 
 ## Conclusion
 
 > [!IMPORTANT]
-> **Adding data did not simply make the model better.** In my tests, the model with extra images flagged fewer whole cars (9 instead of 75 of 128) but missed more damaged close-ups (20 instead of 8 of 85).
+> **Adding undamaged parts to the training data gave fewer false alarms, but it did not make the model better at everything.** With both models set to miss about 5% of damaged validation photos, `with_good` flagged 5 of 81 clean patches instead of 20. But it also missed more damaged patches (20 of 85 on test instead of 8).
 >
-> The different dataset, the cropped panels, or something else may have caused this. I trained each model only once, so I can't say for sure.
-
-- **For whole photos, I would use `with_good`.** I had already chosen it on validation, and I keep it as the final model because this project checks whole photos.
-- **For close-ups, I would use `plain`.** A miss is usually worse than a false alarm.
+> I suspect this has to do with close-up images, but the extra pictures also came from another dataset, and I trained each model only once. More experiments are needed to find the cause.
 
 The final model finds most damaged photos. Covering the damage usually lowers its score, so it seems to use the damage in many photos, but not only the damage.
 
@@ -215,7 +216,7 @@ The final model finds most damaged photos. Covering the damage usually lowers it
 
 **What I would do next**
 
-- Find out why damaged patches are missed.
+- Test my hypothesis about close-ups: find out why damaged patches are missed.
 - Change one thing at a time (dataset, cropped panel or full photo, image quality) and train each version several times, to see what really causes the difference.
 - Train with damaged close-ups and whole undamaged cars too, so the model can't learn that a close-up means no damage.
 - Add good-quality synthetic images to make up for the limited data.
@@ -228,9 +229,9 @@ The final model finds most damaged photos. Covering the damage usually lowers it
 - **The undamaged images come from another dataset.** `with_good` was trained on Carparts-seg panels and then tested on Carparts-seg panels and whole cars. It may partly recognise the dataset, so those results could look better than they should.
 - **The whole cars were not all checked.** Most of the 128 look undamaged, but I did not check each one for small damage.
 - **Small test sets.** Only 27 clean test patches were left. With 2 flagged, the true rate could be anywhere from about 2% to 23%.
-- **Weak on close-ups.** The threshold was set on whole photos, and the only close-up crops used in training had no damage.
+- **Misses more damaged patches.** `with_good` missed 20 of 85 damaged test patches. I suspect close-ups are harder for it, but I have not tested this.
 - **Patches are not real close-ups.** They are cut out of larger photos and enlarged, so a real close-up from a camera could give a different result.
-- **Test set used more than once.** I scored it again after fixing the padding problem described above. Misses went from 4 to 5 photos, and I kept the same model.
+- **Test set used more than once.** I scored it once in a draft run before checking the patches, and again after fixing the padding problem described above. Misses went from 4 to 5 photos, and I kept the same model.
 - **Checked by one person.** I decided which patches looked clean, and removed most of them. The ones left may be easier than average.
 - **Dents and scratches only.** The model was not trained on other damage, so a car with only a broken window could pass.
 
